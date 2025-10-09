@@ -1,0 +1,7 @@
+discord.py
+python-dotenv
+paho-mqtt
+cryptography
+meshtastic
+protobuf
+aiohttp
