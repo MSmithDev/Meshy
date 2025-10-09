@@ -148,7 +148,6 @@ def is_channel_allowed_in_guild(channel_name: str, guild_id: int) -> bool:
     guild_config = GUILD_CONFIGS.get(guild_id, {})
     return channel_name in guild_config or "default" in guild_config
 
-
 # =====================
 # Database
 # =====================
