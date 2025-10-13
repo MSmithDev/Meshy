@@ -738,7 +738,8 @@ async def nodes(ctx: discord.ApplicationContext):
 async def node_info_cmd(ctx: discord.ApplicationContext, node_id: str):
     node_info = get_node_info(node_id)
     if not node_info:
-        await ctx.respond(f"Node `{node_id}` not found in database.")
+        try_who_command = f" Try /who {node_id}." if node_id and len(node_id) == 4 else ""
+        await ctx.respond(f"Node `{node_id}` not found in database.{try_who_command}")
         return
 
     embed = discord.Embed(title=f"🏷️ Node Information", color=0x0099ff, timestamp=datetime.now())
