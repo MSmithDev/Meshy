@@ -148,6 +148,7 @@ def is_channel_allowed_in_guild(channel_name: str, guild_id: int) -> bool:
     guild_config = GUILD_CONFIGS.get(guild_id, {})
     return channel_name in guild_config or "default" in guild_config
 
+
 # =====================
 # Database
 # =====================
@@ -777,23 +778,38 @@ async def node_info_cmd(ctx: discord.ApplicationContext, node_id: str):
     await ctx.respond(embed=embed)
 
 
-@bot.slash_command(name="who", description="Look up a node by its short name")
-async def who(ctx: discord.ApplicationContext, short_name: str):
+@bot.slash_command(name="who", description="Look up a node by its short name or node ID")
+async def who(ctx: discord.ApplicationContext, identifier: str):
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
     
-    # Search for nodes with matching short name (case-insensitive)
-    cursor.execute('''
-        SELECT node_id, long_name, short_name, last_seen, battery_level, voltage, hardware_model
-        FROM nodes 
-        WHERE LOWER(short_name) = LOWER(?) 
-        ORDER BY last_seen DESC
-    ''', (short_name,))
+    # Check if identifier looks like a node ID (starts with ! and is 9 characters)
+    if identifier.startswith('!') and len(identifier) == 9:
+        # Search by node ID
+        cursor.execute('''
+            SELECT node_id, long_name, short_name, last_seen, battery_level, voltage, hardware_model
+            FROM nodes 
+            WHERE node_id = ?
+            ORDER BY last_seen DESC
+        ''', (identifier,))
+        search_type = "node ID"
+        search_value = identifier
+    else:
+        # Search by short name (case-insensitive)
+        cursor.execute('''
+            SELECT node_id, long_name, short_name, last_seen, battery_level, voltage, hardware_model
+            FROM nodes 
+            WHERE LOWER(short_name) = LOWER(?) 
+            ORDER BY last_seen DESC
+        ''', (identifier,))
+        search_type = "short name"
+        search_value = identifier
+    
     results = cursor.fetchall()
     conn.close()
 
     if not results:
-        await ctx.respond(f"No node found with short name `{short_name}`.")
+        await ctx.respond(f"No node found with {search_type} `{search_value}`.")
         return
 
     if len(results) == 1:
@@ -803,7 +819,7 @@ async def who(ctx: discord.ApplicationContext, short_name: str):
         embed = discord.Embed(title=f"🔍 Node Lookup", color=0x0099ff, timestamp=datetime.now())
         display_name = long_name or sname or node_id
         embed.add_field(name="Name", value=display_name, inline=True)
-        embed.add_field(name="Short Name", value=f"`{sname}`", inline=True)
+        embed.add_field(name="Short Name", value=f"`{sname}`" if sname else "None", inline=True)
         embed.add_field(name="Node ID", value=f"`{node_id}`", inline=True)
         embed.add_field(name="Last Seen", value=last_seen or "Unknown", inline=True)
         
@@ -822,7 +838,7 @@ async def who(ctx: discord.ApplicationContext, short_name: str):
         
     else:
         # Multiple results - show list
-        embed = discord.Embed(title=f"🔍 Multiple nodes found with short name `{short_name}`", color=0xffaa00, timestamp=datetime.now())
+        embed = discord.Embed(title=f"🔍 Multiple nodes found with {search_type} `{search_value}`", color=0xffaa00, timestamp=datetime.now())
         
         node_list = []
         for node_id, long_name, sname, last_seen, battery, voltage, hardware in results:
